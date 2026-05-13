@@ -1,0 +1,116 @@
+import pandas as pd
+import numpy as np
+
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import classification_report, confusion_matrix, average_precision_score
+
+from sklearn.linear_model import LogisticRegression
+from sklearn.ensemble import RandomForestClassifier
+from imblearn.over_sampling import SMOTE, ADASYN
+# =========================
+# 1. Load Dataset
+# =========================
+df = pd.read_csv(r"C:\Users\HOME\Documents\Final year project implementation\credit_card_fraud(new)\creditcard.csv")
+
+# Use first 100,000 rows
+df = df.iloc[:100000]
+
+# Features V1–V25
+features = [f"V{i}" for i in range(1, 28)] + ["Amount"]
+X = df[features]
+y = df["Class"]
+
+print("Class distribution:\n", y.value_counts())
+print("Fraud ratio:", y.mean())
+
+# =========================
+# 2. Train-Test Split
+# =========================
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42, stratify=y
+)
+
+# =========================
+# 3. Scaling (fit ONLY on training)
+# =========================
+scaler = StandardScaler()
+
+X_train_scaled = scaler.fit_transform(X_train)
+X_test_scaled = scaler.transform(X_test)
+
+# =========================
+# 4. Baseline Model
+# =========================
+model_baseline = LogisticRegression(max_iter=1000)
+
+model_baseline.fit(X_train_scaled, y_train)
+
+y_pred_base = model_baseline.predict(X_test_scaled)
+y_proba_base = model_baseline.predict_proba(X_test_scaled)[:, 1]
+
+print("\n===== BASELINE =====")
+print(confusion_matrix(y_test, y_pred_base))
+print(classification_report(y_test, y_pred_base, digits=4))
+print("AUPRC:", average_precision_score(y_test, y_proba_base))
+
+
+# =========================
+# 5. SMOTE
+# =========================
+#smote = SMOTE(random_state=42)
+
+#X_smote, y_smote = smote.fit_resample(X_train_scaled, y_train)
+
+#print("\nAfter SMOTE:", np.bincount(y_smote))
+
+#model_smote = LogisticRegression(max_iter=1000)
+
+#model_smote.fit(X_smote, y_smote)
+
+#y_pred_smote = model_smote.predict(X_test_scaled)
+#y_proba_smote = model_smote.predict_proba(X_test_scaled)[:, 1]
+
+#print("\n===== SMOTE =====")
+#print(confusion_matrix(y_test, y_pred_smote))
+#print(classification_report(y_test, y_pred_smote, digits=4))
+#print("AUPRC:", average_precision_score(y_test, y_proba_smote))
+
+
+# =========================
+# 6. ADASYN
+# =========================
+#adasyn = ADASYN(random_state=42)
+
+#X_ada, y_ada = adasyn.fit_resample(X_train_scaled, y_train)
+
+#print("\nAfter ADASYN:", np.bincount(y_ada))
+
+#model_ada = LogisticRegression(max_iter=1000)
+#model_ada = RandomForestClassifier(
+#  n_estimators=100,
+#    random_state=42,
+#    n_jobs=-1
+#)
+#model_ada.fit(X_ada, y_ada)
+
+#y_pred_ada = model_ada.predict(X_test_scaled)
+#y_proba_ada = model_ada.predict_proba(X_test_scaled)[:, 1]
+
+#print("\n===== ADASYN =====")
+#print(confusion_matrix(y_test, y_pred_ada))
+#print(classification_report(y_test, y_pred_ada, digits=4))
+#print("AUPRC:", average_precision_score(y_test, y_proba_ada))
+
+from adaptive_smote import AdaptiveSMOTE
+sm = AdaptiveSMOTE(sampling_strategy=0.2, random_state=42)
+X_res, y_res = sm.fit_resample(X_train_scaled, y_train)
+print("\nAfter AdaptiveSMOTE:", np.bincount(y_res))
+model_adaptive = LogisticRegression(max_iter=1000)
+model_adaptive.fit(X_res, y_res)
+y_pred_adaptive = model_adaptive.predict(X_test_scaled)
+y_proba_adaptive = model_adaptive.predict_proba(X_test_scaled)[:, 1]
+print("\n===== AdaptiveSMOTE =====")
+print(confusion_matrix(y_test, y_pred_adaptive))
+print(classification_report(y_test, y_pred_adaptive, digits=4))
+print("AUPRC:", average_precision_score(y_test, y_proba_adaptive))

@@ -1,0 +1,78 @@
+import pandas as pd
+from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import classification_report
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import OneHotEncoder
+from imblearn.over_sampling import ADASYN, SMOTE
+fraud_detection = pd.read_csv(r"C:\Users\HOME\Documents\Final year project implementation\fraud detection\Fraud Detection Transactions Dataset.csv")
+#print(fraud_detection.head())
+# Drop columns only if they exist in the dataset
+fraud_detection = fraud_detection.drop(columns=["Transaction_ID", "User_ID"], errors="ignore")
+fraud_detection['Timestamp'] = pd.to_datetime(fraud_detection['Timestamp'], errors='coerce')
+
+fraud_detection['Hour'] = fraud_detection['Timestamp'].dt.hour
+fraud_detection['Day_of_Week'] = fraud_detection['Timestamp'].dt.dayofweek
+
+fraud_detection = fraud_detection.drop(columns=['Timestamp'])
+target_column = "Fraud_Label" 
+X = fraud_detection.drop(columns=[target_column])
+y = fraud_detection[target_column]
+
+categorical_cols = X.select_dtypes(include=["object", "string"]).columns.tolist()
+numeric_cols = X.select_dtypes(exclude=["object", "string"]).columns.tolist()
+
+high_card_cols = [col for col in categorical_cols if X[col].nunique() > 50]
+low_card_cols = [col for col in categorical_cols if X[col].nunique() <= 50]
+
+for col in high_card_cols:
+    freq = X[col].value_counts(normalize=True)
+    X[col] = X[col].map(freq)
+
+# Update column lists after encoding
+categorical_cols = low_card_cols
+numeric_cols = X.select_dtypes(exclude=['object', 'string']).columns.tolist()
+#print("Categorical Columns:", categorical_cols)
+#print("Numeric Columns:", numeric_cols)
+preprocessor = ColumnTransformer(
+    transformers=[
+        ("cat", OneHotEncoder(handle_unknown="ignore", sparse_output=True), categorical_cols),
+        ("num", "passthrough", numeric_cols)
+    ]
+)
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42, stratify=y
+)
+X_train_processed = preprocessor.fit_transform(X_train)
+X_test_processed = preprocessor.transform(X_test)
+#print(y_train.value_counts(normalize=True))
+print(fraud_detection[target_column].value_counts(normalize=True))
+#smote = SMOTE(
+#    sampling_strategy=0.1,   # NOT full balancing
+#    k_neighbors=3,
+#    random_state=42
+#)
+
+#X_smote, y_smote = smote.fit_resample(X_train_processed, y_train)
+#adasyn = ADASYN(
+#    sampling_strategy=0.1,
+#    n_neighbors=3,
+#    random_state=42
+#)
+
+#X_adasyn, y_adasyn = adasyn.fit_resample(X_train_processed, y_train)
+#model_smote = LogisticRegression(max_iter=1000)
+#model_smote.fit(X_smote, y_smote)
+
+#y_pred_smote = model_smote.predict(X_test_processed)
+
+#print("\n=== SMOTE Results ===")
+#print(classification_report(y_test, y_pred_smote))
+#model_adasyn = LogisticRegression(max_iter=1000)
+#model_adasyn.fit(X_adasyn, y_adasyn)
+
+#y_pred_adasyn = model_adasyn.predict(X_test_processed)
+
+#print("\n=== ADASYN Results ===")
+#print(classification_report(y_test, y_pred_adasyn))
